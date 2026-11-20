@@ -92,6 +92,8 @@ Copy `config.example.sh` to `config.local.sh` and fill it in, and put the decryp
 | `scripts/seek-test.sh` | Seeks the simulator app's video by each given offset and prints where playback actually resumed |
 | `scripts/package-release.sh` | Builds the release IPA and add-on into `dist/`; `--publish "<summary>"` creates a draft GitHub release |
 | `scripts/deploy.sh` | Signs any unpacked app with the Xcode profile and installs it |
+| `scripts/objc-methods.py` | Names the Plex methods at the addresses in a crash report, or lists a class's methods with their types |
+| `scripts/selref-name.py` | Names the method a disassembled call goes to |
 
 The add-on's source is in `src/`:
 
