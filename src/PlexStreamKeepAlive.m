@@ -9,16 +9,20 @@
 // so the request fails within a fraction of a second while the video itself
 // is still streaming fine (11 of 51 checks in one 27-minute session).
 //
-// When a check fails, the same request is sent again on a fresh connection a
-// few times. If the server answers, the session is alive and the expiry is
-// dropped. If the server answers 404, or every retry fails, Plex restarts the
-// stream as before.
+// When a check fails, the same request is sent again on a fresh connection
+// every few seconds until shortly before Plex's next check. If the server
+// answers, the session is alive and the expiry is dropped. If the server
+// answers 404, or no retry gets through in that time, Plex restarts the stream
+// as before. A shorter window (3 tries over about 5 seconds) still restarted
+// streams that were playing fine: on cellular the relay sometimes failed every
+// request for several seconds in a row.
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 
 static NSString *const PLXPingPath = @"/video/:/transcode/universal/ping";
-static const NSInteger PLXPingRetries = 3;
-static const NSTimeInterval PLXPingRetryDelay = 2;
+// Plex checks every 30 seconds; retries stop before the next check is due.
+static const NSTimeInterval PLXPingRetryWindow = 25;
+static const NSTimeInterval PLXPingRetryDelay = 3;
 
 static NSURLRequest *PLXLastPing;
 
@@ -30,17 +34,34 @@ static BOOL PLXIsPingRequest(NSURLRequest *request) {
 // Simulator test hook: with PLX_TEST_FAIL_PING=1 in the launch environment,
 // the first keep-alive check is sent to a closed port so it fails the way a
 // dropped relay connection does.
-static NSURLRequest *PLXTestFailFirstPing(NSURLRequest *request) {
-    static BOOL failed;
-    if (failed || !getenv("PLX_TEST_FAIL_PING")) return request;
-    failed = YES;
-    NSLog(@"PlexReborn: test: failing this keep-alive check");
+static NSURLRequest *PLXBrokenCopy(NSURLRequest *request) {
     NSMutableURLRequest *broken = [request mutableCopy];
     NSURLComponents *components = [NSURLComponents componentsWithURL:request.URL resolvingAgainstBaseURL:NO];
     components.host = @"127.0.0.1";
     components.port = @1;
     broken.URL = components.URL;
     return broken;
+}
+
+// With PLX_TEST_FAIL_PING_SECONDS=<n> as well, the retries also fail until n
+// seconds after the first failure, the way the relay failed every request for
+// several seconds on cellular.
+static NSDate *PLXFirstPingFailure;
+
+static NSURLRequest *PLXTestFailFirstPing(NSURLRequest *request) {
+    static BOOL failed;
+    if (failed || !getenv("PLX_TEST_FAIL_PING")) return request;
+    failed = YES;
+    PLXFirstPingFailure = [NSDate date];
+    NSLog(@"PlexReborn: test: failing this keep-alive check");
+    return PLXBrokenCopy(request);
+}
+
+static NSURLRequest *PLXTestFailRetry(NSURLRequest *ping) {
+    const char *seconds = getenv("PLX_TEST_FAIL_PING_SECONDS");
+    if (!seconds || !PLXFirstPingFailure || -PLXFirstPingFailure.timeIntervalSinceNow > atof(seconds)) return ping;
+    NSLog(@"PlexReborn: test: failing this keep-alive retry");
+    return PLXBrokenCopy(ping);
 }
 #endif
 
@@ -97,17 +118,26 @@ static NSURLSession *PLXRetrySession(void) {
 }
 
 // Retries the check; calls done(YES) when the server confirms the session.
-static void PLXRetryPing(NSURLRequest *ping, NSInteger attemptsLeft, void (^done)(BOOL alive)) {
+#if TARGET_OS_SIMULATOR
+static NSURLRequest *PLXTestFailRetry(NSURLRequest *ping);
+#endif
+
+static void PLXRetryPing(NSURLRequest *ping, NSDate *deadline, void (^done)(BOOL alive)) {
     NSURLSession *session = PLXRetrySession();
-    NSURLSessionDataTask *task = ((id (*)(id, SEL, id, id))PLXOrigDataTaskHandler)(session, @selector(dataTaskWithRequest:completionHandler:), ping,
+    NSURLRequest *request = ping;
+#if TARGET_OS_SIMULATOR
+    request = PLXTestFailRetry(ping);
+#endif
+    NSURLSessionDataTask *task = ((id (*)(id, SEL, id, id))PLXOrigDataTaskHandler)(session, @selector(dataTaskWithRequest:completionHandler:), request,
         ^(NSData *data, NSURLResponse *response, NSError *error) {
             [session finishTasksAndInvalidate];
             NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
             if (status == 200) { done(YES); return; }
+            NSLog(@"PlexReborn: keep-alive retry got status %ld, error %@", (long)status, error.localizedDescription ?: @"none");
             // 404 means the server ended the transcode; Plex has to start a new one.
-            if (status == 404 || attemptsLeft <= 1) { done(NO); return; }
+            if (status == 404 || deadline.timeIntervalSinceNow < PLXPingRetryDelay) { done(NO); return; }
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(PLXPingRetryDelay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                PLXRetryPing(ping, attemptsLeft - 1, done);
+                PLXRetryPing(ping, deadline, done);
             });
         });
     [task resume];
@@ -128,7 +158,12 @@ static void PLXItemDidExpire(id self, SEL _cmd, id item) {
     objc_setAssociatedObject(item, PLXRetryingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     NSLog(@"PlexReborn: keep-alive check failed, checking again before restarting the stream");
     __weak id weakSelf = self;
-    PLXRetryPing(ping, PLXPingRetries, ^(BOOL alive) {
+    NSTimeInterval window = PLXPingRetryWindow;
+#if TARGET_OS_SIMULATOR
+    // PLX_TEST_PING_RETRY_WINDOW=5 reproduces the earlier, shorter retry window.
+    if (getenv("PLX_TEST_PING_RETRY_WINDOW")) window = atof(getenv("PLX_TEST_PING_RETRY_WINDOW"));
+#endif
+    PLXRetryPing(ping, [NSDate dateWithTimeIntervalSinceNow:window], ^(BOOL alive) {
         dispatch_async(dispatch_get_main_queue(), ^{
             objc_setAssociatedObject(item, PLXRetryingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             id session = weakSelf;

@@ -109,7 +109,9 @@ The add-on's source is in `src/`:
 | Mini player | `src/PlexDuoMiniPlayer.m` | Floating glass capsule above the tab bar or card beside the vertical bar, full-width bar, or Plex's bar |
 | Online content | `src/PlexHideOnlineContent.m` | Hides Plex's online sources from the side menu and Home |
 | Local artwork | `src/PlexLocalImages.m` | Loads artwork from local-network addresses (such as an IPTV tool's channel logos) directly, which Plex Media Server will not resize |
-| Stream keep-alive | `src/PlexStreamKeepAlive.m` | Retries a failed transcode keep-alive check on a fresh connection before Plex restarts the stream |
+| Stream keep-alive | `src/PlexStreamKeepAlive.m` | Retries a failed transcode keep-alive check on a fresh connection for up to 25 seconds before Plex restarts the stream |
+| Connection tests | `src/PlexConnectionTestRetry.m` | Retries a failed test of the relay or the connection in use, so one failed request doesn't drop it |
+| Failed start | `src/PlexFailedStartGuard.m` | Stops a crash when starting a video fails twice in a row over a bad connection |
 | Transcoded seeking | `src/PlexTranscodeSeek.m` | Seeks in a transcoded stream by restarting it at the target, and restarts a stream that ends early instead of finishing the episode |
 | Keychain | `src/PlexKeychainPrefix.m` | Uses the signing team's keychain group, so release IPAs keep their sign-in |
 | Settings | `src/PlexRebornSettings.m` | The Plex Reborn page in Plex's Settings |
