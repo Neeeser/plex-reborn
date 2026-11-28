@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixes
 
+- Keep **downloads running in the background**, with the episode and its progress in a Live Activity; Plex used to stop them about 30 seconds after you left the app, then cancel and restart them from zero when you came back
+- Stop the app **crashing when a download finishes or restarts**
 - Stop the app **crashing when a video fails to start** over a bad connection, as on Plex's relay over cellular, when the play queue and then the playback decision both failed
 - Keep **playing over Plex's relay** when one connection test fails; Plex used to drop the relay it was streaming over, test every other address for 15 seconds and stop with "Server connection was lost"
 - Retry a failed **keep-alive check** for up to 25 seconds instead of about 5 before Plex restarts the stream; on cellular the relay sometimes failed every request for several seconds while the video kept playing

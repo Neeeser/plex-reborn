@@ -114,6 +114,8 @@ The add-on's source is in `src/`:
 | Stream keep-alive | `src/PlexStreamKeepAlive.m` | Retries a failed transcode keep-alive check on a fresh connection for up to 25 seconds before Plex restarts the stream |
 | Connection tests | `src/PlexConnectionTestRetry.m` | Retries a failed test of the relay or the connection in use, so one failed request doesn't drop it |
 | Failed start | `src/PlexFailedStartGuard.m` | Stops a crash when starting a video fails twice in a row over a bad connection |
+| Background downloads | `src/PlexBackgroundDownloads.m` | Keeps the app running in the background while downloads run, with their progress in a Live Activity (iOS 26 continued processing task) |
+| Activity lock | `src/PlexActivityLock.m` | Locks the fields of Plex's activities that its background queue and the main thread share, which crashed the app when a download ended |
 | Transcoded seeking | `src/PlexTranscodeSeek.m` | Seeks in a transcoded stream by restarting it at the target, and restarts a stream that ends early instead of finishing the episode |
 | Keychain | `src/PlexKeychainPrefix.m` | Uses the signing team's keychain group, so release IPAs keep their sign-in |
 | Settings | `src/PlexRebornSettings.m` | The Plex Reborn page in Plex's Settings |
