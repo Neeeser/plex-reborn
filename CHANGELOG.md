@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v1.0.1] - 2026-11-28
+
 ### Fixes
 
 - Keep **downloads running in the background**, with the episode and its progress in a Live Activity; Plex used to stop them about 30 seconds after you left the app, then cancel and restart them from zero when you came back
@@ -66,4 +68,5 @@ All notable changes to this project will be documented in this file.
 - Keep the **reflection below the crease** steady when the player's controls fade, start it below the hinge with a gradual fade-in, keep the video's colors in it, and fade it with the hinge angle as the phone opens toward flat
 - Turn off Plex's **App Store rating prompt** ("Enjoying Plex Reborn?"). Plex Reborn is not on the App Store, so a rating there could only land on the real Plex app
 
+[v1.0.1]: https://github.com/Neeeser/plex-reborn/releases/tag/v8.45_1.0.1
 [v1.0.0]: https://github.com/Neeeser/plex-reborn/releases/tag/v8.45_1.0.0
